@@ -7,7 +7,8 @@
 // 怎么数(全读 origin/main,不 fetch):
 //   · 「合进的 PR」= origin/main 第一父链上,标题带 PR 号的提交:squash 的 `…(#123)`、merge 的 `Merge pull request #123`。
 //     没带号的(台账直推之类)不算。
-//   · 「代码 PR」= 那次提交相对第一父改到的文件里有代码(lib/config.mjs 的 isCodePath:codeDirs 底下或 codeExt 扩展名)。
+//   · 「代码 PR」= 那次提交相对第一父改到的文件里有代码(lib/config.mjs 的 isCodePath:codeDirs 底下或 codeExt 扩展名),
+//     而且这些代码文件**不全**落在 verify.excludePaths 里(机器人定时刷新的数据文件之类,项目自己配;默认空)。
 //   · 「已验」= docs/journal.md 里含记号(配置 verify.marker,默认「〔test 已验〕」)的行,行里写的每个 #号 都算验过。
 //   · 「不验」(销账)= 含不验记号(verify.waiveMarker,默认「〔test 不验〕」)**且记号后面写了「理由」**的行,行里的 #号 不算没验;
 //     没写理由的不认 —— 数字归零要靠说清楚为什么不验。
@@ -15,7 +16,7 @@
 // 读不了 git 一律返回 null —— 开局 hook 少一行,不崩。
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { config, isCodePath } from "./config.mjs";
+import { config, isCodePath, globRe } from "./config.mjs";
 import { nowDate, wallParts } from "./now.mjs";
 
 const git = (...a) => execFileSync("git", a, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 << 20 });
@@ -66,6 +67,7 @@ export function unverified({ ref = "origin/main", since } = {}) {
   since ??= sinceOf(cfg);
   let log;
   try { log = git("log", ref, "--first-parent", `--max-count=${MAX_COMMITS}`, "--format=%H%x1f%ct%x1f%s"); } catch { return null; }
+  const ex = cfg.verify.excludePaths.map(globRe).filter(Boolean);
   const prs = [];
   for (const line of log.split("\n").filter(Boolean)) {
     const [sha, ct, subject] = line.split("\x1f");
@@ -75,7 +77,8 @@ export function unverified({ ref = "origin/main", since } = {}) {
     if (pr == null) continue;
     let files;
     try { files = git("diff", "--name-only", `${sha}^1`, sha).split("\n").filter(Boolean); } catch { continue; } // 根提交没有第一父
-    if (files.some((f) => isCodePath(f, cfg))) prs.push({ pr, sha: sha.slice(0, 7), date, subject });
+    const code = files.filter((f) => isCodePath(f, cfg));
+    if (code.length && !code.every((f) => ex.some((re) => re.test(f)))) prs.push({ pr, sha: sha.slice(0, 7), date, subject });
   }
   let journal = "";
   try { journal = git("show", `${ref}:docs/journal.md`); } catch { try { journal = readFileSync("docs/journal.md", "utf8"); } catch {} }

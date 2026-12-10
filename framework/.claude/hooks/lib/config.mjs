@@ -38,7 +38,8 @@ export const DEFAULTS = Object.freeze({
   //   since = 从哪天起数(YYYY-MM-DD);空 = 往前 30 天。刚装好的项目把它设成装好那天,别把历史全算进来。
   //   marker = 「已验」记号;journal 里含这个记号的行,行里写的 #PR号 都算验过。
   //   waiveMarker = 「不验」记号(销账);含它的行**还要写「理由」**,行里的 #PR号 才不算没验。空串 = 不认不验。
-  verify: Object.freeze({ since: "", marker: "〔test 已验〕", waiveMarker: "〔test 不验〕" }),
+  //   excludePaths = 路径模式(写法同 tiers);一个 PR 改到的代码文件**全都**命中这些,就不算代码 PR(如机器人定时刷新的数据文件)。默认空。
+  verify: Object.freeze({ since: "", marker: "〔test 已验〕", waiveMarker: "〔test 不验〕", excludePaths: Object.freeze([]) }),
 });
 
 // directPush 的一项:仓库内的相对路径,一项一个文件,写成 git 自己打印的样子 ——
@@ -72,6 +73,7 @@ function verifyOf(v) {
     since: typeof o.since === "string" && /^\d{4}-\d{2}-\d{2}$/.test(o.since) ? o.since : DEFAULTS.verify.since,
     marker: typeof o.marker === "string" && o.marker.trim() ? o.marker.trim() : DEFAULTS.verify.marker,
     waiveMarker: typeof o.waiveMarker === "string" ? o.waiveMarker.trim() : DEFAULTS.verify.waiveMarker,
+    excludePaths: tierList(o.excludePaths, DEFAULTS.verify.excludePaths),
   };
 }
 
@@ -114,6 +116,22 @@ export function config() {
 export function isCodePath(p, c = config()) {
   return c.codeDirs.some((d) => { const x = d.replace(/\/+$/, ""); return p === x || p.startsWith(`${x}/`); }) ||
     c.codeExt.some((e) => p.toLowerCase().endsWith(`.${e.toLowerCase()}`));
+}
+
+// 路径模式 → RegExp:`**/` 任意层目录(含零层)· `**` 任意字符 · `*` 一段里任意字符 · `?` 一段里一个字符;别的字符照字面。
+// 整条路径都要对上(锚头尾);写坏了(空串、不是字符串)→ null,那一条不算。
+export function globRe(pat) {
+  if (typeof pat !== "string" || !pat) return null;
+  let s = "";
+  for (let i = 0; i < pat.length; i++) {
+    const c = pat[i];
+    if (c === "*" && pat[i + 1] === "*") {
+      if (pat[i + 2] === "/") { s += "(?:.*/)?"; i += 2; } else { s += ".*"; i += 1; }
+    } else if (c === "*") s += "[^/]*";
+    else if (c === "?") s += "[^/]";
+    else s += c.replace(/[.+^${}()|[\]\\]/g, "\\$&");
+  }
+  return new RegExp(`^${s}$`);
 }
 
 // 配置里的正则串 → RegExp;空串或写坏了 = null(这道闸关掉,不崩)。

@@ -1680,11 +1680,22 @@ for (const h of ["guard-bash.mjs", "guard-edit.mjs", "guard-stop.mjs"]) {
   s = runIn(g, "session-start.mjs", {});
   assert("开局 hook:板块清单里没有 test → 这件不报", s.code === 0 && !/合了没验/.test(s.out), s.out);
   withCfg(g, { verify: { marker: "[QA ok]", since: "不是日期" } });
+  withCfg(g, { verify: { marker: "[QA ok]", since: "不是日期", excludePaths: ["src/data/**", 3] } });
+  c = uv(g, "--json"); j = null; try { j = JSON.parse(c.out); } catch {}
+  assert("unverified:excludePaths 写坏了(混进非字符串)→ 用默认空,照数", j && j.codePRs === 2, c.out + c.err);
+  withCfg(g, { verify: { marker: "[QA ok]", since: "不是日期", excludePaths: ["src/data/**"] } });
+  mkdirSync(join(g, "src/data"), { recursive: true });
+  writeFileSync(join(g, "src/data/w.ts"), "w\n"); commitAll(g, "机器人刷新 (#8)");
+  writeFileSync(join(g, "src/data/w.ts"), "w2\n"); writeFileSync(join(g, "src/d.py"), "d\n"); commitAll(g, "刷新顺带改代码 (#9)");
+  gitq(g, "push", "-q", "origin", "main");
+  c = uv(g, "--json"); j = null; try { j = JSON.parse(c.out); } catch {}
+  assert("unverified:代码文件全在 excludePaths 里的 PR(#8)不算;还改了别的代码的(#9)照算",
+    j && j.codePRs === 3 && !j.unverified.some((p) => p.pr === 8) && j.unverified.some((p) => p.pr === 9), c.out + c.err);
   writeFileSync(join(g, "docs/session-pool.md"), "| test | `tower-test` | 云 | ⬜ 待开 | |\n");
   commitAll(g, "test 没开"); gitq(g, "push", "-q", "origin", "main");
   c = uv(g, "--json"); j = null; try { j = JSON.parse(c.out); } catch {}
   assert("unverified:记号按配置认(旧记号不算了);since 写坏了 = 往前 30 天;test 行没会话 ID = 没开",
-    j && j.unverified.length === 2 && j.testTower === "none" && /^\d{4}-\d{2}-\d{2}$/.test(j.since), c.out + c.err);
+    j && j.unverified.map((p) => p.pr).join() === "9,7,5" && j.testTower === "none" && /^\d{4}-\d{2}-\d{2}$/.test(j.since), c.out + c.err);
 }
 
 for (const d of SANDBOXES) rmSync(d, { recursive: true, force: true });

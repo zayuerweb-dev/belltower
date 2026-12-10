@@ -18,5 +18,5 @@
     "big": ["**/migrations/**", "**/security/**"],
     "fullTestCmd": ""
   },
-  "verify": { "since": "", "marker": "〔test 已验〕", "waiveMarker": "〔test 不验〕" }
+  "verify": { "since": "", "marker": "〔test 已验〕", "waiveMarker": "〔test 不验〕", "excludePaths": [] }
 }

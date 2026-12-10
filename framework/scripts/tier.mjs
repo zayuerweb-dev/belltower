@@ -12,7 +12,7 @@
 // **不 fetch** —— 要最新的先 `git fetch origin main`。
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
-import { config } from "../.claude/hooks/lib/config.mjs";
+import { config, globRe } from "../.claude/hooks/lib/config.mjs";
 
 export const TIERS = ["小", "中", "大"];
 const USAGE = `用法:
@@ -20,21 +20,8 @@ const USAGE = `用法:
   node scripts/tier.mjs [--claim 小|中|大] [--json] -- <文件…>
 默认 origin/main...HEAD,不 fetch。`;
 
-// 路径模式 → RegExp:`**/` 任意层目录(含零层)· `**` 任意字符 · `*` 一段里任意字符 · `?` 一段里一个字符;别的字符照字面。
-// 整条路径都要对上(锚头尾);写坏了(空串、不是字符串)→ null,那一条不算。
-export function globRe(pat) {
-  if (typeof pat !== "string" || !pat) return null;
-  let s = "";
-  for (let i = 0; i < pat.length; i++) {
-    const c = pat[i];
-    if (c === "*" && pat[i + 1] === "*") {
-      if (pat[i + 2] === "/") { s += "(?:.*/)?"; i += 2; } else { s += ".*"; i += 1; }
-    } else if (c === "*") s += "[^/]*";
-    else if (c === "?") s += "[^/]";
-    else s += c.replace(/[.+^${}()|[\]\\]/g, "\\$&");
-  }
-  return new RegExp(`^${s}$`);
-}
+// 路径模式 → RegExp 的实现在 lib/config.mjs(「合了没验」的排除路径也用它),这里转出去,老的调用照旧。
+export { globRe };
 
 // 最低档:{ tier, hits: [{ file, tier, pattern }] }。big 先看,命中 big 就不再记它的 mid。
 export function floorOf(files, tiers) {

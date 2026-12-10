@@ -2,6 +2,18 @@
 
 格式参照 [Keep a Changelog](https://keepachangelog.com/),版本号遵循语义化版本。
 
+## [0.3.9] — 2026-12-10
+
+### 新增
+- **「合了没验」可排除路径:配置 `verify.excludePaths`**(路径模式,写法同 `tiers`;默认空)。一个 PR 改到的代码文件全都命中才不算代码 PR,
+  顺带改了别的代码照算。出处:一个项目每天几次由机器人自动合数据刷新 PR,装上 0.3.7 当天报「合了没验」4 个,3 个是刷新。
+  按分支前缀排除没做:squash 合并的提交里没有分支名,认不出来。
+- 路径模式的实现(`globRe`)挪进 `.claude/hooks/lib/config.mjs`,`scripts/tier.mjs` 从那里转出,用法不变。
+
+### 升级(装好的项目)
+- `node scripts/belltower-sync.mjs --ref v0.3.9` 预演 → `--apply` → `node scripts/test-hooks.mjs` 全绿(从 0.3.7 直接升的,0.3.8 那节一起照做)。
+- 有机器人定时合的 PR,在 `.claude/belltower.json` 的 `verify.excludePaths` 填上它改的数据路径。
+
 ## [0.3.8] — 2026-12-10
 
 ### 新增
