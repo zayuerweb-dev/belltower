@@ -28,9 +28,13 @@ const test = testTowerState(r.ref);
 const TEST = { none: "没开", paused: "暂停中", open: "开着" };
 
 if (a.json) {
-  console.log(JSON.stringify({ since: r.since, ref: r.ref, codePRs: r.prs.length, unverified: r.unverified, testTower: test }, null, 2));
+  const waived = r.prs.filter((p) => r.waived.has(p.pr) && !r.verified.has(p.pr)).map((p) => p.pr);
+  console.log(JSON.stringify({ since: r.since, ref: r.ref, codePRs: r.prs.length, waived, unverified: r.unverified, testTower: test }, null, 2));
 } else {
-  console.log(`合了没验:${r.unverified.length} 个(${r.since} 起合进 ${r.ref} 的代码 PR 共 ${r.prs.length} 个;已验记号「${config().verify.marker}」)`);
+  const v = config().verify;
+  const nw = r.prs.filter((p) => r.waived.has(p.pr) && !r.verified.has(p.pr)).length;
+  console.log(`合了没验:${r.unverified.length} 个(${r.since} 起合进 ${r.ref} 的代码 PR 共 ${r.prs.length} 个,其中销账不验 ${nw} 个;` +
+    `已验记号「${v.marker}」${v.waiveMarker ? `、不验记号「${v.waiveMarker}」要带理由` : ""})`);
   for (const p of r.unverified) console.log(`  #${p.pr} · ${p.date} · ${p.sha} · ${p.subject}`);
   if (test) console.log(`test 塔:${TEST[test]}`);
   if (test && test !== "open" && r.prs.length) console.log("⚠ test 塔不在跑,合进 main 的代码没人验收 —— 报用户。");

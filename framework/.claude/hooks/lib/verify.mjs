@@ -9,6 +9,8 @@
 //     没带号的(台账直推之类)不算。
 //   · 「代码 PR」= 那次提交相对第一父改到的文件里有代码(lib/config.mjs 的 isCodePath:codeDirs 底下或 codeExt 扩展名)。
 //   · 「已验」= docs/journal.md 里含记号(配置 verify.marker,默认「〔test 已验〕」)的行,行里写的每个 #号 都算验过。
+//   · 「不验」(销账)= 含不验记号(verify.waiveMarker,默认「〔test 不验〕」)**且记号后面写了「理由」**的行,行里的 #号 不算没验;
+//     没写理由的不认 —— 数字归零要靠说清楚为什么不验。
 //   · 从哪天起数:配置 verify.since(YYYY-MM-DD,按项目时区比);空 = 往前 30 天。
 // 读不了 git 一律返回 null —— 开局 hook 少一行,不崩。
 import { execFileSync } from "node:child_process";
@@ -36,12 +38,29 @@ export function verifiedIn(text, marker = config().verify.marker) {
   return s;
 }
 
+// 「理由」后面先剥掉的分隔符:空白、冒号、中点、逗号 —— 全角的用码位拼(手打的全角常常其实是半角)。
+const LEAD = new RegExp(`^[\\s:${String.fromCharCode(0xFF1A)}·,${String.fromCharCode(0xFF0C)}]+`);
+
+// 台账文本 → 销账(不验)的 PR 号集合。行里要有不验记号,记号后面还要有「理由」二字;号取记号到「理由」之间的。
+export function waivedIn(text, marker = config().verify.waiveMarker) {
+  const s = new Set();
+  if (!marker) return s;
+  for (const l of String(text).split("\n")) {
+    const i = l.indexOf(marker);
+    if (i < 0) continue;
+    const j = l.indexOf("理由", i + marker.length);
+    if (j < 0 || !l.slice(j + 2).replace(LEAD, "").trim()) continue;   // 没理由、理由后面是空的:不认
+    for (const m of l.slice(i, j).matchAll(/#(\d+)\b/g)) s.add(Number(m[1]));
+  }
+  return s;
+}
+
 // 起点日期(YYYY-MM-DD,项目时区)。
 export function sinceOf(cfg = config()) {
   return cfg.verify.since || ymdOf(nowDate().getTime() - DEFAULT_DAYS * 864e5);
 }
 
-// { since, ref, prs: [{ pr, sha, date, subject }], verified: Set, unverified: [同 prs 的项] } 或 null(读不了 git)
+// { since, ref, prs: [{ pr, sha, date, subject }], verified: Set, waived: Set, unverified: [同 prs 的项] } 或 null(读不了 git)
 export function unverified({ ref = "origin/main", since } = {}) {
   const cfg = config();
   since ??= sinceOf(cfg);
@@ -61,7 +80,8 @@ export function unverified({ ref = "origin/main", since } = {}) {
   let journal = "";
   try { journal = git("show", `${ref}:docs/journal.md`); } catch { try { journal = readFileSync("docs/journal.md", "utf8"); } catch {} }
   const verified = verifiedIn(journal, cfg.verify.marker);
-  return { since, ref, prs, verified, unverified: prs.filter((p) => !verified.has(p.pr)) };
+  const waived = waivedIn(journal, cfg.verify.waiveMarker);
+  return { since, ref, prs, verified, waived, unverified: prs.filter((p) => !verified.has(p.pr) && !waived.has(p.pr)) };
 }
 
 // test 塔现在开着没有:读活表(先 origin/main,读不到用工作树的)塔表 test 那一行。

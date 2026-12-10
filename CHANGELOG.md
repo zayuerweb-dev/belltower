@@ -2,6 +2,20 @@
 
 格式参照 [Keep a Changelog](https://keepachangelog.com/),版本号遵循语义化版本。
 
+## [0.3.8] — 2026-12-10
+
+### 新增
+- **「合了没验」认销账记号 `〔test 不验〕`,必须带理由**(配置 `verify.waiveMarker`,空串 = 不认)。
+  出处:一个项目装上 0.3.7 后,用户早先定过老单可以写「不验 · 理由」销账(被后来的 PR 覆盖 / 按现状验过),
+  hook 只认「已验」一个记号,把这些仍算没验,跟巡检的数对不上。
+  - 行里要有不验记号,**记号后面写「理由」且理由不空**才认;号只取记号到「理由」之间的,理由里提到的别的号不算。
+  - `scripts/unverified.mjs` 单列销账了几个(`--json` 多一个 `waived`)。
+  - `dispatch.md` §14、`tower-test` 技能(起步文件)、README 配置表跟着改。
+
+### 升级(装好的项目)
+- `node scripts/belltower-sync.mjs --ref v0.3.8` 预演 → `--apply` → `node scripts/test-hooks.mjs` 全绿。
+- 不验记号写法跟默认不一样的,在 `.claude/belltower.json` 的 `verify.waiveMarker` 填上;已经写进台账、没带「理由」的销账行要补上理由才算。
+
 ## [0.3.7] — 2026-12-10
 
 ### 新增

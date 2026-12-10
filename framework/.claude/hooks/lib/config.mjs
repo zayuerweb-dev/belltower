@@ -37,7 +37,8 @@ export const DEFAULTS = Object.freeze({
   // 合了没验(lib/verify.mjs · dispatch.md「合了没验」):往 main 合进的代码 PR,台账里没有「已验」记号的就算没验。
   //   since = 从哪天起数(YYYY-MM-DD);空 = 往前 30 天。刚装好的项目把它设成装好那天,别把历史全算进来。
   //   marker = 「已验」记号;journal 里含这个记号的行,行里写的 #PR号 都算验过。
-  verify: Object.freeze({ since: "", marker: "〔test 已验〕" }),
+  //   waiveMarker = 「不验」记号(销账);含它的行**还要写「理由」**,行里的 #PR号 才不算没验。空串 = 不认不验。
+  verify: Object.freeze({ since: "", marker: "〔test 已验〕", waiveMarker: "〔test 不验〕" }),
 });
 
 // directPush 的一项:仓库内的相对路径,一项一个文件,写成 git 自己打印的样子 ——
@@ -70,6 +71,7 @@ function verifyOf(v) {
   return {
     since: typeof o.since === "string" && /^\d{4}-\d{2}-\d{2}$/.test(o.since) ? o.since : DEFAULTS.verify.since,
     marker: typeof o.marker === "string" && o.marker.trim() ? o.marker.trim() : DEFAULTS.verify.marker,
+    waiveMarker: typeof o.waiveMarker === "string" ? o.waiveMarker.trim() : DEFAULTS.verify.waiveMarker,
   };
 }
 

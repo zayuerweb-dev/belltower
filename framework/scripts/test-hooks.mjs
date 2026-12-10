@@ -1635,6 +1635,10 @@ for (const h of ["guard-bash.mjs", "guard-edit.mjs", "guard-stop.mjs"]) {
   assert("合了没验 lib:认 squash 的 (#12) 和 merge 的 Merge pull request #34,别的不认",
     v.prOf("修登录 (#12)") === 12 && v.prOf("Merge pull request #34 from x/y") === 34 && v.prOf("台账 #5 一行") === null);
   const ok = v.verifiedIn("- a 〔test 已验〕#3 #4\n- b 提到 #9 但没记号\n- c 〔test 已验〕 #10", "〔test 已验〕");
+  const wv = v.waivedIn("- 〔test 不验〕#20 #21 · 理由 被 #30 覆盖\n- 〔test 不验〕#22\n- 〔test 不验〕#23 理由:\n- 〔test 不验〕#24 · 理由:按现状验过", "〔test 不验〕");
+  assert("合了没验 lib:不验记号要带理由才认,号只取记号到「理由」之间的(理由里提到的 #30 不算)",
+    [20, 21, 24].every((n) => wv.has(n)) && wv.size === 3, JSON.stringify([...wv]));
+  assert("合了没验 lib:不验记号配成空串 = 不认", v.waivedIn("- 〔test 不验〕#20 理由 x", "").size === 0);
   assert("合了没验 lib:只认含记号的行,一行可写几个号", [3, 4, 10].every((n) => ok.has(n)) && !ok.has(9) && ok.size === 3, JSON.stringify([...ok]));
 
   const UV = resolve("scripts/unverified.mjs");
@@ -1657,6 +1661,12 @@ for (const h of ["guard-bash.mjs", "guard-edit.mjs", "guard-stop.mjs"]) {
   assert("unverified:test 塔不在跑、有代码合进来 → 报警", c.code === 0 && /合了没验:1 个/.test(c.out) && /没人验收/.test(c.out), c.out);
   let s = runIn(g, "session-start.mjs", {});
   assert("开局 hook:现数合了没验 N,test 塔暂停 → 显眼报警", s.code === 0 && /合了没验:1 个代码 PR/.test(s.out) && /test 塔暂停中,代码却在往 main 合/.test(s.out), s.out);
+  writeFileSync(join(g, "docs/journal.md"), "- 〔test 已验〕#5\n- 〔test 不验〕#7 · 理由 被后来的 PR 覆盖\n");
+  commitAll(g, "销账"); gitq(g, "push", "-q", "origin", "main");
+  c = uv(g, "--json"); j = null; try { j = JSON.parse(c.out); } catch {}
+  assert("unverified:〔test 不验〕#7 带理由 → 销账,没验 0 个、waived 列出 #7", j && j.unverified.length === 0 && j.waived.join() === "7", c.out + c.err);
+  writeFileSync(join(g, "docs/journal.md"), "- 〔test 已验〕#5\n");
+  commitAll(g, "撤销账"); gitq(g, "push", "-q", "origin", "main");
   c = uv(g, "--since", "2999-01-01");
   assert("unverified --since 在将来 → 0 个", c.code === 0 && /合了没验:0 个/.test(c.out) && !/没人验收/.test(c.out), c.out);
   assert("unverified:参数错 / 读不到 ref → 退出 2", uv(g, "--since", "昨天").code === 2 && uv(g, "--bogus").code === 2 && uv(g, "--ref", "origin/nope").code === 2);

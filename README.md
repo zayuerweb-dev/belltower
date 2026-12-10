@@ -133,7 +133,7 @@ It installs the board's skill, appends the board to `boards` (and to `ranges` wh
 | `directPush` | `[]` (only the four ledgers) | ledger-push and gate 12: extra files that may go straight to `main`. Ask the user first; one repo-relative file per entry, no wildcards, no `..` |
 | `brakeRounds` | `3` | gate 17 (dispatch brake): how many rounds one task family may merge before the next dispatch needs the user's nod; `0` turns the round cap off |
 | `tiers` | `mid`: `**/api/**` `**/auth/**` · `big`: `**/migrations/**` `**/security/**` · `fullTestCmd`: `""` | `scripts/tier.mjs`: the lowest delivery tier a change may claim, by the paths it touches; your full regression command |
-| `verify` | `since`: `""` (last 30 days) · `marker`: `〔test 已验〕` | "merged but unverified" count at session start and in `scripts/unverified.mjs`. Set `since` to the day you install this version, so old history does not all show up as unverified |
+| `verify` | `since`: `""` (last 30 days) · `marker`: `〔test 已验〕` · `waiveMarker`: `〔test 不验〕` (a waived line must give a reason after `理由`) | "merged but unverified" count at session start and in `scripts/unverified.mjs`. Set `since` to the day you install this version, so old history does not all show up as unverified |
 
 The skill prefix is fixed at `tower-`.
 
