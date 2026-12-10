@@ -17,5 +17,6 @@
     "mid": ["**/api/**", "**/auth/**"],
     "big": ["**/migrations/**", "**/security/**"],
     "fullTestCmd": ""
-  }
+  },
+  "verify": { "since": "", "marker": "〔test 已验〕" }
 }

@@ -34,6 +34,10 @@ export const DEFAULTS = Object.freeze({
     big: Object.freeze(["**/migrations/**", "**/security/**"]),
     fullTestCmd: "",
   }),
+  // 合了没验(lib/verify.mjs · dispatch.md「合了没验」):往 main 合进的代码 PR,台账里没有「已验」记号的就算没验。
+  //   since = 从哪天起数(YYYY-MM-DD);空 = 往前 30 天。刚装好的项目把它设成装好那天,别把历史全算进来。
+  //   marker = 「已验」记号;journal 里含这个记号的行,行里写的 #PR号 都算验过。
+  verify: Object.freeze({ since: "", marker: "〔test 已验〕" }),
 });
 
 // directPush 的一项:仓库内的相对路径,一项一个文件,写成 git 自己打印的样子 ——
@@ -57,6 +61,15 @@ function tiersOf(t) {
     mid: tierList(o.mid, DEFAULTS.tiers.mid),
     big: tierList(o.big, DEFAULTS.tiers.big),
     fullTestCmd: typeof o.fullTestCmd === "string" ? o.fullTestCmd : DEFAULTS.tiers.fullTestCmd,
+  };
+}
+
+// verify:since 要是 YYYY-MM-DD(别的一律当空 = 往前 30 天);marker 要是非空字符串。写坏了用默认。
+function verifyOf(v) {
+  const o = v && typeof v === "object" && !Array.isArray(v) ? v : {};
+  return {
+    since: typeof o.since === "string" && /^\d{4}-\d{2}-\d{2}$/.test(o.since) ? o.since : DEFAULTS.verify.since,
+    marker: typeof o.marker === "string" && o.marker.trim() ? o.marker.trim() : DEFAULTS.verify.marker,
   };
 }
 
@@ -86,14 +99,19 @@ export function config() {
     directPush: Array.isArray(raw.directPush) ? [...new Set(raw.directPush.filter(repoFile))] : [],
     brakeRounds: Number.isInteger(raw.brakeRounds) && raw.brakeRounds >= 0 ? raw.brakeRounds : DEFAULTS.brakeRounds,
     tiers: tiersOf(raw.tiers),
+    verify: verifyOf(raw.verify),
   };
   if (!cached.boards.length) cached.boards = [...DEFAULTS.boards];
   // directPush 不收代码:codeDirs 底下的、codeExt 扩展名的一律丢掉。
   // 闸门11 把 ledger/* 分支一律当文档 PR(塔可以自己开自己合);口子里混进代码,就成了绕过「代码 PR 换人合」的后门。
-  const isCode = (p) => cached.codeDirs.some((d) => { const x = d.replace(/\/+$/, ""); return p === x || p.startsWith(`${x}/`); }) ||
-    cached.codeExt.some((e) => p.toLowerCase().endsWith(`.${e.toLowerCase()}`));
-  cached.directPush = cached.directPush.filter((p) => !isCode(p));
+  cached.directPush = cached.directPush.filter((p) => !isCodePath(p, cached));
   return cached;
+}
+
+// 「这是代码吗」:在 codeDirs 底下,或扩展名在 codeExt 里。directPush 过滤和「合了没验」(lib/verify.mjs)共用这一份。
+export function isCodePath(p, c = config()) {
+  return c.codeDirs.some((d) => { const x = d.replace(/\/+$/, ""); return p === x || p.startsWith(`${x}/`); }) ||
+    c.codeExt.some((e) => p.toLowerCase().endsWith(`.${e.toLowerCase()}`));
 }
 
 // 配置里的正则串 → RegExp;空串或写坏了 = null(这道闸关掉,不崩)。

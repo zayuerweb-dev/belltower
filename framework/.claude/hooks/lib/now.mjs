@@ -13,6 +13,9 @@ const now = () => {
   return isNaN(d) ? new Date() : d;
 };
 
+// 「现在」这个时刻本身(测试钉住时就是钉的那个)。要算「多久之前」的地方用它,别自己 new Date()。
+export const nowDate = () => now();
+
 export function stamp() {
   const d = now();
   const s = new Intl.DateTimeFormat("zh-CN", {

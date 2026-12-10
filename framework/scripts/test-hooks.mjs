@@ -1628,6 +1628,55 @@ for (const h of ["guard-bash.mjs", "guard-edit.mjs", "guard-stop.mjs"]) {
   assert("tier:读不到 ref → 退出 2", run(g, "--base", "origin/nope").code === 2);
 }
 
+// ── 合了没验:lib/verify.mjs + scripts/unverified.mjs + 开局 hook(规矩见 dispatch.md「合了没验」)────────────
+{
+  const { pathToFileURL } = await import("node:url");
+  const v = await import(pathToFileURL(resolve(".claude/hooks/lib/verify.mjs")).href);
+  assert("合了没验 lib:认 squash 的 (#12) 和 merge 的 Merge pull request #34,别的不认",
+    v.prOf("修登录 (#12)") === 12 && v.prOf("Merge pull request #34 from x/y") === 34 && v.prOf("台账 #5 一行") === null);
+  const ok = v.verifiedIn("- a 〔test 已验〕#3 #4\n- b 提到 #9 但没记号\n- c 〔test 已验〕 #10", "〔test 已验〕");
+  assert("合了没验 lib:只认含记号的行,一行可写几个号", [3, 4, 10].every((n) => ok.has(n)) && !ok.has(9) && ok.size === 3, JSON.stringify([...ok]));
+
+  const UV = resolve("scripts/unverified.mjs");
+  const uv = (dir, ...a) => { const r = spawnSync(process.execPath, [UV, ...a], { cwd: dir, encoding: "utf8", env: { ...process.env, CLAUDE_HOOK_TEST: "1" } });
+    return { code: r.status, out: r.stdout ?? "", err: r.stderr ?? "" }; };
+  const g = gitSandbox();
+  writeFileSync(join(g, "README.md"), "x\n"); commitAll(g, "init");
+  mkdirSync(join(g, "src"), { recursive: true });
+  writeFileSync(join(g, "src/a.py"), "a\n"); commitAll(g, "加 a (#5)");
+  writeFileSync(join(g, "docs/x.md"), "x\n"); commitAll(g, "只改文档 (#6)");
+  writeFileSync(join(g, "src/b.py"), "b\n"); commitAll(g, "加 b (#7)");
+  writeFileSync(join(g, "src/c.py"), "c\n"); commitAll(g, "直推没带号");
+  writeFileSync(join(g, "docs/journal.md"), "- 〔test 已验〕#5\n");
+  writeFileSync(join(g, "docs/session-pool.md"), "| test | `tower-test` | 云 | session_abc | 暂停(等上游) |\n");
+  commitAll(g, "台账"); gitq(g, "push", "-q", "origin", "main");
+  let c = uv(g, "--json"); let j = null; try { j = JSON.parse(c.out); } catch {}
+  assert("unverified:代码 PR 只算 #5 #7(文档 PR、没带号的直推不算),#5 记过已验 → 没验的只剩 #7;test 塔认出暂停",
+    c.code === 0 && j && j.codePRs === 2 && j.unverified.map((p) => p.pr).join() === "7" && j.testTower === "paused", c.out + c.err);
+  c = uv(g);
+  assert("unverified:test 塔不在跑、有代码合进来 → 报警", c.code === 0 && /合了没验:1 个/.test(c.out) && /没人验收/.test(c.out), c.out);
+  let s = runIn(g, "session-start.mjs", {});
+  assert("开局 hook:现数合了没验 N,test 塔暂停 → 显眼报警", s.code === 0 && /合了没验:1 个代码 PR/.test(s.out) && /test 塔暂停中,代码却在往 main 合/.test(s.out), s.out);
+  c = uv(g, "--since", "2999-01-01");
+  assert("unverified --since 在将来 → 0 个", c.code === 0 && /合了没验:0 个/.test(c.out) && !/没人验收/.test(c.out), c.out);
+  assert("unverified:参数错 / 读不到 ref → 退出 2", uv(g, "--since", "昨天").code === 2 && uv(g, "--bogus").code === 2 && uv(g, "--ref", "origin/nope").code === 2);
+
+  writeFileSync(join(g, "docs/session-pool.md"), "| test | `tower-test` | 云 | session_abc | 在跑 |\n");
+  writeFileSync(join(g, "docs/journal.md"), "- 〔test 已验〕#5 #7\n");
+  commitAll(g, "test 恢复"); gitq(g, "push", "-q", "origin", "main");
+  s = runIn(g, "session-start.mjs", {});
+  assert("开局 hook:test 塔开着、都验过 → 0 个、不报警", /合了没验:0 个代码 PR/.test(s.out) && !/没人验收/.test(s.out), s.out);
+  withCfg(g, { boards: ["dev", "meta"] });
+  s = runIn(g, "session-start.mjs", {});
+  assert("开局 hook:板块清单里没有 test → 这件不报", s.code === 0 && !/合了没验/.test(s.out), s.out);
+  withCfg(g, { verify: { marker: "[QA ok]", since: "不是日期" } });
+  writeFileSync(join(g, "docs/session-pool.md"), "| test | `tower-test` | 云 | ⬜ 待开 | |\n");
+  commitAll(g, "test 没开"); gitq(g, "push", "-q", "origin", "main");
+  c = uv(g, "--json"); j = null; try { j = JSON.parse(c.out); } catch {}
+  assert("unverified:记号按配置认(旧记号不算了);since 写坏了 = 往前 30 天;test 行没会话 ID = 没开",
+    j && j.unverified.length === 2 && j.testTower === "none" && /^\d{4}-\d{2}-\d{2}$/.test(j.since), c.out + c.err);
+}
+
 for (const d of SANDBOXES) rmSync(d, { recursive: true, force: true });
 
 // ── 报文与台账日期:不写死铁律编号、不用 UTC 日期 ───────────────────────

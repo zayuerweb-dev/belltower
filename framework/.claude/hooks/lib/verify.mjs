@@ -1,0 +1,79 @@
+// 合了没验:往 main 合进的代码 PR 里,台账没有「已验」记号的有几个。规矩见 dispatch.md「合了没验」。
+//
+// 开局 hook(session-start.mjs)和命令 scripts/unverified.mjs 共用这一份 —— 判据只存一份。
+// 出处:一个项目的 test 塔暂停了一个月,这期间几十个改代码的 PR 合进 main,没有一个经 test 验收,
+//   也没有任何塔或 hook 报出来,用户自己发现的。原则早就有(「dev 自己的测试绿 ≠ 验收过」),缺的是**数出来、报出来**。
+//
+// 怎么数(全读 origin/main,不 fetch):
+//   · 「合进的 PR」= origin/main 第一父链上,标题带 PR 号的提交:squash 的 `…(#123)`、merge 的 `Merge pull request #123`。
+//     没带号的(台账直推之类)不算。
+//   · 「代码 PR」= 那次提交相对第一父改到的文件里有代码(lib/config.mjs 的 isCodePath:codeDirs 底下或 codeExt 扩展名)。
+//   · 「已验」= docs/journal.md 里含记号(配置 verify.marker,默认「〔test 已验〕」)的行,行里写的每个 #号 都算验过。
+//   · 从哪天起数:配置 verify.since(YYYY-MM-DD,按项目时区比);空 = 往前 30 天。
+// 读不了 git 一律返回 null —— 开局 hook 少一行,不崩。
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { config, isCodePath } from "./config.mjs";
+import { nowDate, wallParts } from "./now.mjs";
+
+const git = (...a) => execFileSync("git", a, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 << 20 });
+const ymdOf = (t) => { const p = wallParts(t); return `${p.year}-${p.month}-${p.day}`; };
+const MAX_COMMITS = 500;   // 往回最多看这么多笔第一父提交(够一个月几百笔台账直推 + 几十个 PR)
+
+export const DEFAULT_DAYS = 30;
+export const prOf = (subject) => {
+  const m = String(subject).match(/\(#(\d+)\)\s*$/) || String(subject).match(/^Merge pull request #(\d+)\b/);
+  return m ? Number(m[1]) : null;
+};
+
+// 台账文本 → 验过的 PR 号集合。只认含记号的行;一行可以写好几个号。
+export function verifiedIn(text, marker = config().verify.marker) {
+  const s = new Set();
+  for (const l of String(text).split("\n")) {
+    if (!l.includes(marker)) continue;
+    for (const m of l.matchAll(/#(\d+)\b/g)) s.add(Number(m[1]));
+  }
+  return s;
+}
+
+// 起点日期(YYYY-MM-DD,项目时区)。
+export function sinceOf(cfg = config()) {
+  return cfg.verify.since || ymdOf(nowDate().getTime() - DEFAULT_DAYS * 864e5);
+}
+
+// { since, ref, prs: [{ pr, sha, date, subject }], verified: Set, unverified: [同 prs 的项] } 或 null(读不了 git)
+export function unverified({ ref = "origin/main", since } = {}) {
+  const cfg = config();
+  since ??= sinceOf(cfg);
+  let log;
+  try { log = git("log", ref, "--first-parent", `--max-count=${MAX_COMMITS}`, "--format=%H%x1f%ct%x1f%s"); } catch { return null; }
+  const prs = [];
+  for (const line of log.split("\n").filter(Boolean)) {
+    const [sha, ct, subject] = line.split("\x1f");
+    const date = ymdOf(Number(ct) * 1000);
+    if (date < since) break;               // 第一父链按时间倒序,早于起点就停
+    const pr = prOf(subject);
+    if (pr == null) continue;
+    let files;
+    try { files = git("diff", "--name-only", `${sha}^1`, sha).split("\n").filter(Boolean); } catch { continue; } // 根提交没有第一父
+    if (files.some((f) => isCodePath(f, cfg))) prs.push({ pr, sha: sha.slice(0, 7), date, subject });
+  }
+  let journal = "";
+  try { journal = git("show", `${ref}:docs/journal.md`); } catch { try { journal = readFileSync("docs/journal.md", "utf8"); } catch {} }
+  const verified = verifiedIn(journal, cfg.verify.marker);
+  return { since, ref, prs, verified, unverified: prs.filter((p) => !verified.has(p.pr)) };
+}
+
+// test 塔现在开着没有:读活表(先 origin/main,读不到用工作树的)塔表 test 那一行。
+//   "none" = 没这一行 / 没填会话 ID;"paused" = 状态栏写了暂停 / 停 / 断;"open" = 有会话 ID、没写暂停。
+//   板块清单里没有 test → null(项目不设 test 塔,这件不报)。
+export function testTowerState(ref = "origin/main") {
+  if (!config().boards.includes("test")) return null;
+  let pool = "";
+  try { pool = git("show", `${ref}:docs/session-pool.md`); } catch { try { pool = readFileSync("docs/session-pool.md", "utf8"); } catch { return "none"; } }
+  const row = pool.split("\n").find((l) => /^\| test \| `tower-test`/.test(l));
+  if (!row || !/session_\w+/.test(row)) return "none";
+  const cells = row.split("|").map((c) => c.trim());
+  const status = cells[5] ?? "";
+  return /暂停|停用|停了|断开|断了|paused/i.test(status) ? "paused" : "open";
+}

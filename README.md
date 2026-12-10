@@ -96,6 +96,8 @@ node scripts/test-hooks.mjs         # must be green
 
 `--preset` with no value lists the presets. Then fill the `<!-- 项目填写 -->` placeholders in `CLAUDE.md` and in each `.claude/skills/tower-*/SKILL.md`.
 
+**If a hosting platform builds on every push** (Vercel, Netlify, …): towers push the ledgers straight to `main` many times a day, and each push can trigger a production build. One project's build bill grew several times over in a month. Skip builds when a push only touches ledgers, docs or `.claude/`; when in doubt (no previous build commit, shallow clone, git error, empty diff), build anyway, and keep a switch that forces a build. Turn off deployments for `ledger/` branches only: **keep preview deployments for worker branches**, since towers use them to show the user the result.
+
 ### Update later
 
 ```bash
@@ -130,6 +132,8 @@ It installs the board's skill, appends the board to `boards` (and to `ranges` wh
 | `timezone` | `America/New_York` | every timestamp |
 | `directPush` | `[]` (only the four ledgers) | ledger-push and gate 12: extra files that may go straight to `main`. Ask the user first; one repo-relative file per entry, no wildcards, no `..` |
 | `brakeRounds` | `3` | gate 17 (dispatch brake): how many rounds one task family may merge before the next dispatch needs the user's nod; `0` turns the round cap off |
+| `tiers` | `mid`: `**/api/**` `**/auth/**` · `big`: `**/migrations/**` `**/security/**` · `fullTestCmd`: `""` | `scripts/tier.mjs`: the lowest delivery tier a change may claim, by the paths it touches; your full regression command |
+| `verify` | `since`: `""` (last 30 days) · `marker`: `〔test 已验〕` | "merged but unverified" count at session start and in `scripts/unverified.mjs`. Set `since` to the day you install this version, so old history does not all show up as unverified |
 
 The skill prefix is fixed at `tower-`.
 
@@ -251,6 +255,10 @@ node scripts/test-hooks.mjs   # 必须全绿
 ```
 
 `--preset` 不给值 = 列出所有预设。然后把 `CLAUDE.md` 和各 `.claude/skills/tower-*/SKILL.md` 里的 `<!-- 项目填写 -->` 换成本项目的内容。
+
+**托管平台每次推送都构建的**(Vercel、Netlify 之类):塔一天往 `main` 直推台账很多次,每次都可能触发一次生产构建 ——
+一个项目一个月里构建费因此涨了几倍。推送只改了台账 / 文档 / `.claude/` 的跳过构建;拿不准的(找不到上一次构建的提交、浅克隆、git 出错、diff 为空)一律照常构建,
+再留一个强制构建的开关。只关 `ledger/` 分支的部署,**工人分支的预览别关** —— 塔给用户看效果用的就是它。
 
 ### 以后更新
 

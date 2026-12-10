@@ -55,6 +55,25 @@ try {
     : "代码:还没有(现数的)");
 } catch {}
 
+// ── 合了没验:**现数的** ────────────────────────────────────────────────
+// 出处:一个项目的 test 塔暂停一个月,几十个改代码的 PR 合进 main 没一个经验收,没有任何塔或 hook 报出来。
+//   所以每次开局现数 N(判据在 lib/verify.mjs,命令 scripts/unverified.mjs 用同一份);
+//   test 塔没开 / 暂停、却有代码合进来 → 显眼报警(也管「先开 test 再合代码」)。板块清单里没有 test 的项目不报。
+try {
+  const { unverified, testTowerState } = await import("./lib/verify.mjs");
+  const test = testTowerState();
+  const r = test ? unverified() : null;
+  if (r) {
+    const list = r.unverified.slice(0, 5).map((p) => `#${p.pr}`).join(" ") + (r.unverified.length > 5 ? " …" : "");
+    out.push(`合了没验:${r.unverified.length} 个代码 PR(${r.since} 起共合进 ${r.prs.length} 个${list ? `;${list}` : ""})` +
+      ` —— 验过的在 journal 记「${config().verify.marker} #PR号」,明细 \`node scripts/unverified.mjs\``);
+    if (test !== "open" && r.prs.length) {
+      out.push(`⚠⚠ **test 塔${test === "paused" ? "暂停中" : "没开"},代码却在往 main 合** —— 合进去的没人验收。` +
+        "先报用户:开 / 恢复 test 塔,还是明说这段不验(dispatch.md「合了没验」)。");
+    }
+  }
+} catch {}
+
 try {
   const b = readFileSync("docs/BACKLOG.md", "utf8");
   const sec = b.split(/^## /m).find((s) => s.startsWith("一、"));
