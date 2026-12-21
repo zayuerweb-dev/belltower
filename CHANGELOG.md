@@ -2,6 +2,27 @@
 
 格式参照 [Keep a Changelog](https://keepachangelog.com/),版本号遵循语义化版本。
 
+## [0.3.10] — 2026-12-21
+
+### 新增
+- **配置 `models`**:工人三档(`light` / `mid` / `strong`)和塔(`tower` / `towerEffort`)各用什么模型,只写在项目的 `.claude/belltower.json`。框架不给默认值。
+- **额度刹车**(`dispatch.md` §4):派工人前先看自己的周额度,进了预警只派要紧的,别的攒着等重置;巡检第六件 (g) 每天也看一遍,预警报用户并告知各塔。
+  出处:一个项目额度预警一天没人看,第二天用尽,全部塔停了三天。
+
+### 改了
+- **派工人每单都明传 `model`,强档也传**:不传会继承派它的塔,塔在旧版上,工人也跑旧版。原来写的是「强档不传」。
+- **每月重开塔的模型和档位从配置读,不从例程 prompt 读**;档位用 `create_session` 的 `effort` 参数设,不再靠 prompt 写 `/effort`。
+- **中档可以放普通开发活**(不碰数据 / 权限 / 金额 / 安全),附一个小样本数据点和自己试的比法。
+- `dispatch.md` §13 加一句:静态检查放合前跑。
+
+### 升级(装好的项目)
+1. `node scripts/belltower-sync.mjs --ref v0.3.10` 预演 → `--apply` → `node scripts/test-hooks.mjs` 全绿。
+2. `.claude/belltower.json` 加 `models` 五项,写短名。`CLAUDE.md` 里原来那行「工人模型三档」换成指向配置的一句(sync 不碰 `CLAUDE.md`)。
+   **`towerEffort` 不填 = `max`**,最贵的一档;平时用别的档就填上。
+3. 让 patrol 看自己的每月例程:prompt 里要有「照 tower.md『每月深度重开』一节做」,没有就由 **patrol 自己**补(别的塔改会被拒);
+   里面写着的旧模型名、「prompt 只写 /effort max」那条顺手删掉。
+4. **已经开着的塔不会自己换模型**:等下次每月重开,或用户在侧栏手动切。
+
 ## [0.3.9] — 2026-12-10
 
 ### 新增

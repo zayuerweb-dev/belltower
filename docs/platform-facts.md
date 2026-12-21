@@ -199,8 +199,8 @@ fire_trigger   { trigger_id: "<上一步返回的 id>" }
   对照:进了项目组的会话,记录里 `sources[].git_repository` 带 `"revision":"main"`,落进 Other 的没有,其余字段一样;
   同样的写法加上 `source_revision: "main"` 之后,就进了项目组。所以开塔、派工人都**两个一起传**。
   两个都不传、全靠继承的会话落在哪组 [未实测]。
-- **档位(effort)**:`create_session` **没有** effort 参数。能设档位的只有一条路:
-  - `prompt` **只写** `/effort max` 一行 —— 平台当命令执行、不跑模型(约 10 秒就 `IDLE`,没有 `usage`,不花钱),
+- **档位(effort)**:`create_session` 现在有 `effort` 参数(2026-12 工具说明里有),开塔用它设。原来只有下面第一条那条路:
+  - (**旧办法,现在平台拒收 `/` 开头的 prompt** [装了框架的项目报 2026-12])`prompt` **只写** `/effort max` 一行 —— 平台当命令执行、不跑模型(约 10 秒就 `IDLE`,没有 `usage`,不花钱),
     `get_session` 的 `session_context.effort_level` 变成 `max` [实测✅ 2026-09,装了框架的项目实测]。
     开塔口令等它 `IDLE`、档位对了,再另用门铃送;
   - 门铃送进去的斜杠命令**不执行**:送 `/effort high`,档位没变,模型把它当普通消息跑了一轮 [实测✅ 2026-09,装了框架的项目实测]
@@ -404,7 +404,7 @@ auto 模式的权限检查不只看本仓库里的操作,动别的会话、删�
 | 调自动压缩的触发点 | ✅ 数字,不是字符串 | §3.1 |
 | 窗口开大少压缩 | ✅ 少压一大半,贵约一成 | §3.1 |
 | 压缩后还记得技能全文 | ❌ 靠开局 hook 现读 | §3 |
-| 给新会话设 `/effort` | ✅ `create_session` 的 prompt 只写这一行 | §4.1 |
+| 给新会话设 `/effort` | ✅ `create_session` 的 `effort` 参数 | §4.1 |
 | 重开后保住用户在侧栏切的档位 | ❌ 会丢,让用户再切 | §4.1 |
 | 拿转录文件大小估上下文 | ❌ 用 `message.usage` | §3.2 |
 | 归档 `create_session` 开的塔 | ✅ | §4.2 |

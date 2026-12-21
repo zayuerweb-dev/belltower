@@ -205,9 +205,9 @@ node scripts/unverified.mjs
   而它自己的状态栏没说为什么 → 报用户。**test、dev、patrol 三个停过 24 小时单独标红**。
   状态栏写了「等 X」的,看 X 现在满足了没有(上游发了没有、对方回了没有):满足了还挂着 → 报用户,并给下暂停令的塔留一行
   (`dispatch.md` §14〈「等某事」的暂停令要有人解除〉)。
-- **(c) 档位**:各塔 `get_session` 看思考档位(`session_context.effort_level`)。跟每月重开例程 prompt 里写的约定档位不一样 → 报用户。
+- **(c) 档位**:各塔 `get_session` 看思考档位(`session_context.effort_level`)。跟约定档位(`.claude/belltower.json` 的 `models.towerEffort`)不一样 → 报用户。
   **只报不改**:门铃送进去的 `/effort` 不当命令,只能用户在侧栏切,或重开时由 `create_session` 带上(`tower.md`「每月深度重开」)。
-  例程没写约定档位就不比,早报写「档位:没约定,不比」。
+  没配约定档位就不比,早报写「档位:没约定,不比」。
 - **(d) 花费**:各塔 `get_session` 取累计花费(`usage.cost_usd`)和上下文用量(`context_usage.used_tokens`)。
   昨天花费 = 今天累计 − journal 里该塔上一条「花费累计」行;会话换过 / 第一次 = 从今天起算。
   每天在 journal 追一行(格式固定,第二天靠它减):
@@ -222,6 +222,9 @@ node scripts/unverified.mjs
   (这一条巡检自己查只能证明「今天跑了」;例程真丢了巡检就不跑了 —— 所以 meta 开局也查一遍,见 `tower.md`「塔的开局动作」。)
 - **(f) 上游框架塔在等用户**(项目从上游拿框架、活表里登记了上游塔的才做):`get_session` 看上游塔,停在等用户超过 24 小时 →
   早报一行带直达链接;归档了 / 查不到 → 给 meta 留一行。只看只报,不按上游的门铃。
+- **(g) 周额度**:`get_session`(查自己)读 `external_metadata.rate_limit_info`。`seven_day` 那项的 `status` 不是 `allowed` →
+  早报单独一行报用户(写明 `resetsAt` 换算成项目时区的时刻),并照「派回的规矩」告知各个会派工人的塔「只派要紧的」(`dispatch.md` §4〈派之前先看额度〉)。
+  同一次预警只告知一次。字段读不到写「额度:读不到」。
 
 ---
 
@@ -369,6 +372,7 @@ for (const [g, v] of e) console.log(`  ${g} · ${v.n} 次 · 冤 ${v.w} · 待�
 档位:都是约定的 <档> / <塔> 是 <档>(约定 <档>,请在侧栏切)/ 没约定,不比
 花费:<塔> 昨天 $a(累计 $b · 上下文 c 万)· …(超 $<上限> 的单独一行)
 例程:每日、每月都在 / ⚠ 缺 <哪条>
+额度:正常 / ⚠ 周额度预警,<时刻> 重置,已告知各塔只派要紧的 / 读不到
 派回:product 2 条、meta 1 条 · 按了 2 个门铃(不按门铃:meta 那条只是告知)
 拖着的:无 / <键> 拖了 N 天(<塔>)· …
 (周一)闸门误伤:过去 7 天 n 次 · 冤 k · 待判 p(已告知 meta)

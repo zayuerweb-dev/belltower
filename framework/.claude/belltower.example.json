@@ -18,5 +18,6 @@
     "big": ["**/migrations/**", "**/security/**"],
     "fullTestCmd": ""
   },
-  "verify": { "since": "", "marker": "〔test 已验〕", "waiveMarker": "〔test 不验〕", "excludePaths": [] }
+  "verify": { "since": "", "marker": "〔test 已验〕", "waiveMarker": "〔test 不验〕", "excludePaths": [] },
+  "models": { "light": "", "mid": "", "strong": "", "tower": "", "towerEffort": "" }
 }

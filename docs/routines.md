@@ -124,12 +124,12 @@ create_trigger {
 先 git fetch origin main && git merge --no-edit origin/main,然后照
 .claude/skills/tower-meta/references/tower.md「每月深度重开」一节逐步做 ——
 判据、步骤、门铃原文都只在那一节维护,这里不抄第二份(规矩只存一份)。
-新塔的 model:<模型名>(只写在这里,不进仓库;不写就照搬旧会话的 session_context.model)。
+新塔的模型和档位照那一节(读 .claude/belltower.json 的 models),这里不写。
 几条别忘:
 - 巡检塔自己不重开(本例程绑在它身上,它是开塔的根);meta 照样在名单里。
 - 判据有一条不中就跳过并报给用户,不硬来。
 - 归档是 archive_session,绝不删除。
-- 新会话的 prompt 只写 /effort max;等它 IDLE、档位是 max 了,再用门铃送开塔口令。
+- 新会话不传 prompt,档位用 effort 参数设;等它 IDLE、档位对了,再用门铃送开塔口令。
 - 重开之后活表换新 ID(ledger-push),绑在旧会话上的例程照那一节第 7 步处理。
 跑完必须报给用户一张表:谁重开了(侧边栏新会话名)、谁跳过了(为什么)、花了多少、新塔第几代。
 journal 记一行,ledger-push。
@@ -148,8 +148,8 @@ journal 记一行,ledger-push。
 2. 排一个 20 分钟回查(`send_later`,打回巡检塔)。`IDLE` 且有 `HANDOFF-READY` → 往下;没有 → 这个月跳过,报给用户。
 3. **归档旧会话** `archive_session` —— 不删除,转录要能回查。
 4. **开新会话** `create_session`(巡检塔调):`source_url` 本仓库 + `source_revision: main`(**两个都传**,漏了新塔在侧栏落进「Other」)、
-   `title` 照搬旧会话标题、`tags: ["tower", <塔名>]`(**不带 `worker`**)、`model` 用例程里写的、`prompt` **只写 `/effort max`**。
-5. 新会话 `IDLE`、`effort_level` 是 `max` 了,**再按门铃送开塔口令** + 「上一任的接手须知在 journal 里本塔最新一条」
+   `title` 照搬旧会话标题、`tags: ["tower", <塔名>]`(**不带 `worker`**)、`model` / `effort` 用配置 `models.tower` / `models.towerEffort`、**不传 `prompt`**。
+5. 新会话 `IDLE`、`effort_level` 是约定的那档了,**再按门铃送开塔口令** + 「上一任的接手须知在 journal 里本塔最新一条」
    (门铃里的 `/effort` 不当命令)。
 6. **更新活表**:塔表那一行换成新会话 ID,`ledger-push`。
 7. **处理绑在旧会话上的例程**:`list_triggers` 带 `include_completed: true` 全翻(不带会漏跑完的一次性回查;
@@ -159,7 +159,7 @@ journal 记一行,ledger-push。
 8. **报给用户一张表**:谁重开了、谁跳过了(为什么)、花了多少、每个新塔第几代(都该是第 1 代;到 6 单独提醒)。
 
 **会丢的**:会话 ID(按门铃前查活表)· 用户在侧边栏跟旧塔的聊天窗口(变只读,内容都在)·
-用户在侧栏单独给某个塔切的别的档位(新塔一律 `max`;`create_session` 没有 effort 参数,`max` 靠 prompt 只写 `/effort max` 设上)。
+用户在侧栏单独给某个塔切的别的档位(新塔一律用配置里约定的那档)。
 **代价**:每个塔收尾一轮(按当时上下文,约 $1.4–6.8)+ 开局一轮(约 $0.6–0.9、半分钟到一分多钟,开局就占 11–12 万上下文)[实测 2026-09,装了框架的项目]。
 
 ### 2.3 怎么建

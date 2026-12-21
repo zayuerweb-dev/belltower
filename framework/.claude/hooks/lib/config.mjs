@@ -40,6 +40,8 @@ export const DEFAULTS = Object.freeze({
   //   waiveMarker = 「不验」记号(销账);含它的行**还要写「理由」**,行里的 #PR号 才不算没验。空串 = 不认不验。
   //   excludePaths = 路径模式(写法同 tiers);一个 PR 改到的代码文件**全都**命中这些,就不算代码 PR(如机器人定时刷新的数据文件)。默认空。
   verify: Object.freeze({ since: "", marker: "〔test 已验〕", waiveMarker: "〔test 不验〕", excludePaths: Object.freeze([]) }),
+  // models(light / mid / strong / tower / towerEffort)不在这里:没有 hook 用它,塔派工人、巡检重开塔时直接读 belltower.json
+  // (dispatch.md §4〈选模型〉、tower.md「每月深度重开」第 4 步)。模型名只写在项目配置里,框架不给默认值。
 });
 
 // directPush 的一项:仓库内的相对路径,一项一个文件,写成 git 自己打印的样子 ——

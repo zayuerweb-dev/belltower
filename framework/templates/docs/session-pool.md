@@ -34,7 +34,7 @@
 > **由巡检塔代开**(`create_session`)—— 塔要由不会被重开的会话来开,见 `tower.md`「谁来开塔:巡检塔是根」:
 > `source_url` = 本仓库、**`source_revision: "main"` 必传**(不传的话塔在桌面 App 侧栏里落进「Other」,不进项目组),
 > `title` = 「<项目>/<板块>」,`tags: ["tower", <板块>]`,**不带 `worker`**(每日巡检归档工人时靠这个标认塔),
-> `prompt` 只写 `/effort max`,等新会话 `IDLE` 再用门铃送上面那行口令(`tower.md`「每月深度重开」开新会话、送口令那两步)。
+> `model` / `effort` 用 `.claude/belltower.json` 的 `models.tower` / `models.towerEffort`(档位没配传 `max`),不传 `prompt`;等新会话 `IDLE` 再用门铃送上面那行口令(`tower.md`「每月深度重开」开新会话、送口令那两步)。
 >
 > **巡检塔(patrol)自己例外,不由别的塔代开**:用户在侧栏亲手开(顶层会话),起名「<项目>/patrol」,补 `tower` / `patrol` 两个标。
 > 它是开塔的根 —— 每月深度重开由它来做,它自己不进深度重开、永远不归档;要全新,让用户在它的窗口里手动 `/clear`。
