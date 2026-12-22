@@ -2,6 +2,18 @@
 
 格式参照 [Keep a Changelog](https://keepachangelog.com/),版本号遵循语义化版本。
 
+## [0.3.11] — 2026-12-22
+
+### 修了
+- **「合了没验」会悄悄漏数**:原来最多往回看 500 笔提交,台账直推多的项目几天就用完,更早的没验 PR 不进数、也不提示。
+  现在一直数到 `verify.since` 那天,不设上限。
+- **浅克隆也会漏数**:本地历史不够长时,开局 hook 和 `scripts/unverified.mjs` 都写明「只数到 <日期>」并给出补历史的命令;`--json` 多一项 `truncatedAt`。
+- 改成一次 `git log` 取完,不再每个 PR 跑一次 `git diff`。
+
+### 升级(装好的项目)
+1. `node scripts/belltower-sync.mjs --ref v0.3.11` 预演 → `--apply` → `node scripts/test-hooks.mjs` 全绿。没有要手动补的。
+2. **升级后「没验」的数可能一下变大**,是以前漏的现在数出来了。多半是验过但 journal 没写记号:核过的补〔test 已验〕,不验的记〔test 不验〕带理由,真没验的排给 test。
+
 ## [0.3.10] — 2026-12-21
 
 ### 新增

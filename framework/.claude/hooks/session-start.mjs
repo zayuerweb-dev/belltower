@@ -66,7 +66,8 @@ try {
   if (r) {
     const list = r.unverified.slice(0, 5).map((p) => `#${p.pr}`).join(" ") + (r.unverified.length > 5 ? " …" : "");
     out.push(`合了没验:${r.unverified.length} 个代码 PR(${r.since} 起共合进 ${r.prs.length} 个${list ? `;${list}` : ""})` +
-      ` —— 验过的在 journal 记「${config().verify.marker} #PR号」,明细 \`node scripts/unverified.mjs\``);
+      ` —— 验过的在 journal 记「${config().verify.marker} #PR号」,明细 \`node scripts/unverified.mjs\`` +
+      (r.truncatedAt ? `。⚠ 只数到 ${r.truncatedAt}(浅克隆,更早的没数;补历史:\`git fetch --shallow-since=${r.since} origin main\`)` : ""));
     if (test !== "open" && r.prs.length) {
       out.push(`⚠⚠ **test 塔${test === "paused" ? "暂停中" : "没开"},代码却在往 main 合** —— 合进去的没人验收。` +
         "先报用户:开 / 恢复 test 塔,还是明说这段不验(dispatch.md「合了没验」)。");

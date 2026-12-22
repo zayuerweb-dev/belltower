@@ -12,7 +12,9 @@
 //   · 「已验」= docs/journal.md 里含记号(配置 verify.marker,默认「〔test 已验〕」)的行,行里写的每个 #号 都算验过。
 //   · 「不验」(销账)= 含不验记号(verify.waiveMarker,默认「〔test 不验〕」)**且记号后面写了「理由」**的行,行里的 #号 不算没验;
 //     没写理由的不认 —— 数字归零要靠说清楚为什么不验。
-//   · 从哪天起数:配置 verify.since(YYYY-MM-DD,按项目时区比);空 = 往前 30 天。
+//   · 从哪天起数:配置 verify.since(YYYY-MM-DD,按项目时区比);空 = 往前 30 天。**一直数到那天,不设笔数上限** ——
+//     原来最多看 500 笔,台账直推多的项目 6 天就用完,更早的没验 PR 悄悄从数字里消失。
+//   · 本地历史不够长(浅克隆,数到头还没到起点)→ 返回 truncatedAt = 实际数到的那天,两处输出都要说出来:少数了不能不吭声。
 // 读不了 git 一律返回 null —— 开局 hook 少一行,不崩。
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -21,7 +23,6 @@ import { nowDate, wallParts } from "./now.mjs";
 
 const git = (...a) => execFileSync("git", a, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 << 20 });
 const ymdOf = (t) => { const p = wallParts(t); return `${p.year}-${p.month}-${p.day}`; };
-const MAX_COMMITS = 500;   // 往回最多看这么多笔第一父提交(够一个月几百笔台账直推 + 几十个 PR)
 
 export const DEFAULT_DAYS = 30;
 export const prOf = (subject) => {
@@ -61,22 +62,32 @@ export function sinceOf(cfg = config()) {
   return cfg.verify.since || ymdOf(nowDate().getTime() - DEFAULT_DAYS * 864e5);
 }
 
-// { since, ref, prs: [{ pr, sha, date, subject }], verified: Set, waived: Set, unverified: [同 prs 的项] } 或 null(读不了 git)
+// truncatedAt:浅克隆、历史在起点之前就断了时 = 实际数到的那天;否则 null。
+// { since, ref, truncatedAt, prs: [{ pr, sha, date, subject }], verified: Set, waived: Set, unverified: [同 prs 的项] } 或 null(读不了 git)
 export function unverified({ ref = "origin/main", since } = {}) {
   const cfg = config();
   since ??= sinceOf(cfg);
   let log;
-  try { log = git("log", ref, "--first-parent", `--max-count=${MAX_COMMITS}`, "--format=%H%x1f%ct%x1f%s"); } catch { return null; }
+  // 一次 git log 把提交和各自改到的文件(相对第一父)都取回来,不逐个 PR 起 git diff。
+  // --since 只为少走历史,往前多放 2 天(时区差),准头靠下面按项目时区比日期;since 不是真日期就不带。
+  const from = new Date(`${since}T00:00:00Z`).getTime() - 2 * 864e5;
+  const cut = Number.isFinite(from) && from < Date.now() ? [`--since=${new Date(from).toISOString()}`] : [];
+  try { log = git("log", ref, "--first-parent", "-m", "--name-only", ...cut, "--format=%x1e%H%x1f%P%x1f%ct%x1f%s"); } catch { return null; }
   const ex = cfg.verify.excludePaths.map(globRe).filter(Boolean);
   const prs = [];
-  for (const line of log.split("\n").filter(Boolean)) {
-    const [sha, ct, subject] = line.split("\x1f");
+  let truncatedAt = null;
+  for (const rec of log.split("\x1e").filter(Boolean)) {
+    const [head, ...rest] = rec.split("\n");
+    const [sha, parents, ct, subject] = head.split("\x1f");
     const date = ymdOf(Number(ct) * 1000);
     if (date < since) break;               // 第一父链按时间倒序,早于起点就停
+    if (!parents) {                        // 没有父提交:真的根,或浅克隆的断口(它的文件清单是整棵树,不能拿来判)
+      try { if (git("rev-parse", "--is-shallow-repository").trim() === "true") truncatedAt = date; } catch {}
+      break;
+    }
     const pr = prOf(subject);
     if (pr == null) continue;
-    let files;
-    try { files = git("diff", "--name-only", `${sha}^1`, sha).split("\n").filter(Boolean); } catch { continue; } // 根提交没有第一父
+    const files = rest.filter(Boolean);
     const code = files.filter((f) => isCodePath(f, cfg));
     if (code.length && !code.every((f) => ex.some((re) => re.test(f)))) prs.push({ pr, sha: sha.slice(0, 7), date, subject });
   }
@@ -84,7 +95,7 @@ export function unverified({ ref = "origin/main", since } = {}) {
   try { journal = git("show", `${ref}:docs/journal.md`); } catch { try { journal = readFileSync("docs/journal.md", "utf8"); } catch {} }
   const verified = verifiedIn(journal, cfg.verify.marker);
   const waived = waivedIn(journal, cfg.verify.waiveMarker);
-  return { since, ref, prs, verified, waived, unverified: prs.filter((p) => !verified.has(p.pr) && !waived.has(p.pr)) };
+  return { since, ref, truncatedAt, prs, verified, waived, unverified: prs.filter((p) => !verified.has(p.pr) && !waived.has(p.pr)) };
 }
 
 // test 塔现在开着没有:读活表(先 origin/main,读不到用工作树的)塔表 test 那一行。

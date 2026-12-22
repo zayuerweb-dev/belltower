@@ -1696,6 +1696,32 @@ for (const h of ["guard-bash.mjs", "guard-edit.mjs", "guard-stop.mjs"]) {
   c = uv(g, "--json"); j = null; try { j = JSON.parse(c.out); } catch {}
   assert("unverified:记号按配置认(旧记号不算了);since 写坏了 = 往前 30 天;test 行没会话 ID = 没开",
     j && j.unverified.map((p) => p.pr).join() === "9,7,5" && j.testTower === "none" && /^\d{4}-\d{2}-\d{2}$/.test(j.since), c.out + c.err);
+
+  // 不设笔数上限:最早的 PR 后面压 600 笔直推(用 fast-import 造,不逐笔 commit),照样数得到。
+  const h = gitSandbox();
+  writeFileSync(join(h, "README.md"), "x\n"); commitAll(h, "init");
+  mkdirSync(join(h, "src"), { recursive: true });
+  writeFileSync(join(h, "src/a.py"), "a\n"); commitAll(h, "最早的 (#5)");
+  gitq(h, "checkout", "-q", "-b", "side"); writeFileSync(join(h, "src/m.py"), "m\n"); commitAll(h, "支线");
+  gitq(h, "checkout", "-q", "main"); writeFileSync(join(h, "docs/y.md"), "y\n"); commitAll(h, "台账一笔");
+  gitq(h, "merge", "-q", "--no-ff", "-m", "Merge pull request #6 from x/side", "side");
+  const at = Math.floor(Date.now() / 1000);
+  let imp = "";
+  for (let i = 0; i < 600; i++) imp += `commit refs/heads/main\ncommitter t <t@example.com> ${at} +0000\ndata 1\nx\n${i ? "" : "from refs/heads/main^0\n"}M 100644 inline docs/n.md\ndata ${String(i).length}\n${i}\n`;
+  const fi = spawnSync("git", ["fast-import", "--quiet"], { cwd: h, input: imp, encoding: "utf8" });
+  gitq(h, "reset", "-q", "--hard", "main"); gitq(h, "push", "-q", "origin", "main");
+  c = uv(h, "--json"); j = null; try { j = JSON.parse(c.out); } catch {}
+  assert("unverified:后面压了 600 笔提交,最早的 PR 和真 merge 提交都数得到,没截断",
+    fi.status === 0 && j && j.unverified.map((p) => p.pr).join() === "6,5" && j.truncatedAt === null, fi.stderr + c.out + c.err);
+  // 浅克隆:历史在起点之前断了 → 说出来;断口那笔的文件清单是整棵树,不能当代码 PR。
+  const url = spawnSync("git", ["remote", "get-url", "origin"], { cwd: h, encoding: "utf8" }).stdout.trim();
+  const sh = join(h, "shallow");
+  const cl = spawnSync("git", ["clone", "-q", "--depth", "5", "--branch", "main", pathToFileURL(resolve(h, url)).href, sh], { encoding: "utf8" });
+  c = uv(sh, "--json"); j = null; try { j = JSON.parse(c.out); } catch {}
+  assert("unverified:浅克隆 → truncatedAt 有日期、断口不当 PR", cl.status === 0 && j && j.codePRs === 0 && /^\d{4}-/.test(j.truncatedAt ?? ""), cl.stderr + c.out + c.err);
+  c = uv(sh);
+  s = runIn(sh, "session-start.mjs", {});
+  assert("浅克隆:命令和开局 hook 都打「只数到」", /只数到 \d{4}-/.test(c.out) && /只数到 \d{4}-/.test(s.out), c.out + s.out);
 }
 
 for (const d of SANDBOXES) rmSync(d, { recursive: true, force: true });
