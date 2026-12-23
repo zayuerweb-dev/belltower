@@ -2,13 +2,15 @@
 
 格式参照 [Keep a Changelog](https://keepachangelog.com/),版本号遵循语义化版本。
 
-## [0.3.11] — 2026-12-22
+## [0.3.11] — 2026-12-23
 
 ### 修了
 - **「合了没验」会悄悄漏数**:原来最多往回看 500 笔提交,台账直推多的项目几天就用完,更早的没验 PR 不进数、也不提示。
   现在一直数到 `verify.since` 那天,不设上限。
 - **浅克隆也会漏数**:本地历史不够长时,开局 hook 和 `scripts/unverified.mjs` 都写明「只数到 <日期>」并给出补历史的命令;`--json` 多一项 `truncatedAt`。
 - 改成一次 `git log` 取完,不再每个 PR 跑一次 `git diff`。
+- **工人会话不再挂「等你输入」**:任务书模板(`dispatch.md` §5)写明工人不用 `AskUserQuestion`、`WrapUp` 只写 `recap`。
+  出处:一个项目 7 个工人会话在侧栏挂着没人答的问题,其中 3 个还在跑。只靠任务书写明,没加闸门;已经挂着的不会自己消。
 
 ### 升级(装好的项目)
 1. `node scripts/belltower-sync.mjs --ref v0.3.11` 预演 → `--apply` → `node scripts/test-hooks.mjs` 全绿。没有要手动补的。
